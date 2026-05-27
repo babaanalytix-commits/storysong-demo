@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grace — Fifty & Radiant</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: #0d0804; color: #f0e6c8;
+  font-family: 'Georgia', serif;
+  overflow: hidden; width: 100vw; height: 100vh; user-select: none;
+}
+#stage { width:100vw; height:100vh; position:relative; overflow:hidden; }
+.scene {
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; opacity:0;
+  transition:opacity 1.8s ease; padding:40px;
+}
+.scene.active { opacity:1; } .scene.exit { opacity:0; }
+#particles { position:absolute; inset:0; pointer-events:none; z-index:0; }
+.scene-art { position:relative; z-index:2; margin-bottom:32px; }
+.scene-art svg { filter:drop-shadow(0 0 20px rgba(201,168,76,0.3)); }
+.scene-title {
+  font-size:clamp(28px,5vw,52px); font-style:italic; color:#C9A84C;
+  letter-spacing:2px; text-align:center; z-index:2; position:relative;
+  opacity:0; transform:translateY(20px);
+  transition:opacity 1.2s ease 0.6s, transform 1.2s ease 0.6s;
+}
+.scene.active .scene-title { opacity:1; transform:translateY(0); }
+.scene-subtitle {
+  font-size:clamp(14px,2vw,20px); color:rgba(240,230,200,0.7);
+  letter-spacing:3px; text-align:center; margin-top:12px;
+  font-family:'Helvetica Neue',sans-serif; font-weight:200;
+  text-transform:uppercase; z-index:2; position:relative;
+  opacity:0; transform:translateY(16px);
+  transition:opacity 1.2s ease 1s, transform 1.2s ease 1s;
+}
+.scene.active .scene-subtitle { opacity:1; transform:translateY(0); }
+.scene-lyric {
+  font-size:clamp(13px,1.8vw,18px); color:rgba(201,168,76,0.8);
+  font-style:italic; text-align:center; margin-top:20px;
+  max-width:600px; line-height:1.8; z-index:2; position:relative;
+  opacity:0; transition:opacity 1.4s ease 1.4s;
+}
+.scene.active .scene-lyric { opacity:1; }
+.photo-row { display:flex; gap:28px; z-index:2; position:relative; margin-bottom:8px; }
+.photo-label {
+  font-size:11px; letter-spacing:2px; color:rgba(201,168,76,0.6);
+  text-align:center; margin-top:8px;
+  font-family:'Helvetica Neue',sans-serif; text-transform:uppercase;
+  z-index:2; position:relative;
+}
+.gold-line {
+  width:120px; height:1px;
+  background:linear-gradient(to right, transparent, #C9A84C, transparent);
+  margin:20px auto; z-index:2; position:relative;
+  opacity:0; transition:opacity 1.2s ease 1.2s;
+}
+.scene.active .gold-line { opacity:1; }
+.draw-line { stroke-dasharray:600; stroke-dashoffset:600; transition:stroke-dashoffset 2.5s ease 0.5s; }
+.scene.active .draw-line { stroke-dashoffset:0; }
+.draw-line-fast { stroke-dasharray:300; stroke-dashoffset:300; transition:stroke-dashoffset 1.8s ease 0.8s; }
+.scene.active .draw-line-fast { stroke-dashoffset:0; }
+.fade-in-art { opacity:0; transition:opacity 1.5s ease 1s; }
+.scene.active .fade-in-art { opacity:1; }
+.big-title {
+  font-size:clamp(48px,9vw,96px); font-style:italic; color:#C9A84C;
+  letter-spacing:4px; text-shadow:0 0 60px rgba(201,168,76,0.4);
+  z-index:2; position:relative; opacity:0; transform:scale(0.9);
+  transition:opacity 2s ease 0.5s, transform 2s ease 0.5s;
+}
+#scene-0.active .big-title { opacity:1; transform:scale(1); }
+.big-sub {
+  font-size:clamp(16px,3vw,28px); color:rgba(201,168,76,0.6);
+  letter-spacing:10px; text-transform:uppercase;
+  font-family:'Helvetica Neue',sans-serif; font-weight:200; margin-top:8px;
+  z-index:2; position:relative; opacity:0; transition:opacity 2s ease 1.5s;
+}
+#scene-0.active .big-sub { opacity:1; }
+.lang-text { transition:opacity 0.3s; }
+
+/* ── Music Player ── */
+#music-player {
+  position:fixed; bottom:72px; left:50%; transform:translateX(-50%);
+  z-index:200; background:rgba(13,8,4,0.93);
+  border:1px solid rgba(201,168,76,0.35);
+  padding:13px 18px 18px; display:flex; align-items:center; gap:14px;
+  backdrop-filter:blur(10px); min-width:320px; max-width:92vw;
+}
+#music-player .track-name {
+  font-family:'Helvetica Neue',sans-serif; font-size:10px;
+  letter-spacing:2px; color:rgba(201,168,76,0.8);
+  text-transform:uppercase; flex:1; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis;
+}
+#music-player .play-btn {
+  width:36px; height:36px; border-radius:50%;
+  border:1px solid rgba(201,168,76,0.55);
+  background:rgba(201,168,76,0.12); color:#C9A84C;
+  font-size:14px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; transition:background 0.2s;
+}
+#music-player .play-btn:hover { background:rgba(201,168,76,0.28); }
+.track-select {
+  background:rgba(201,168,76,0.06); border:1px solid rgba(201,168,76,0.25);
+  color:rgba(201,168,76,0.7); font-size:10px;
+  font-family:'Helvetica Neue',sans-serif; letter-spacing:1px;
+  cursor:pointer; outline:none; flex-shrink:0; padding:4px 6px;
+}
+.track-select option { background:#1a0d04; color:#C9A84C; }
+.progress-bar-wrap {
+  position:absolute; bottom:0; left:0; right:0; height:3px;
+  background:rgba(201,168,76,0.1); cursor:pointer;
+}
+.progress-bar-fill {
+  height:100%; background:linear-gradient(to right, #C9A84C, #E8C97A);
+  width:0%; pointer-events:none; transition:width 0.8s linear;
+}
+.vol-icon {
+  font-size:14px; color:rgba(201,168,76,0.45); cursor:pointer;
+  flex-shrink:0; transition:color 0.2s; background:none; border:none;
+}
+.vol-icon:hover { color:#C9A84C; }
+
+/* Progress dots */
+#progress {
+  position:fixed; bottom:32px; left:50%; transform:translateX(-50%);
+  display:flex; gap:10px; z-index:100;
+}
+.dot {
+  width:6px; height:6px; border-radius:50%;
+  background:rgba(201,168,76,0.25); transition:background 0.4s, transform 0.4s; cursor:pointer;
+}
+.dot.active { background:#C9A84C; transform:scale(1.4); }
+
+/* Nav */
+#nav { position:fixed; bottom:28px; right:40px; display:flex; gap:12px; z-index:100; }
+#nav button {
+  background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.35);
+  color:#C9A84C; padding:8px 20px; font-size:12px; letter-spacing:2px;
+  font-family:'Helvetica Neue',sans-serif; cursor:pointer; text-transform:uppercase;
+  transition:background 0.3s;
+}
+#nav button:hover { background:rgba(201,168,76,0.25); }
+#scene-counter {
+  position:fixed; top:28px; right:40px; font-size:11px; letter-spacing:3px;
+  color:rgba(201,168,76,0.4); font-family:'Helvetica Neue',sans-serif;
+  z-index:100; text-transform:uppercase;
+}
+#auto-toggle {
+  position:fixed; top:28px; left:40px; font-size:11px; letter-spacing:2px;
+  color:rgba(201,168,76,0.4); font-family:'Helvetica Neue',sans-serif;
+  z-index:100; cursor:pointer; text-transform:uppercase;
+  border:1px solid rgba(201,168,76,0.2); padding:6px 14px;
+  transition:color 0.3s, border-color 0.3s;
+}
+#auto-toggle:hover, #auto-toggle.on { color:#C9A84C; border-color:rgba(201,168,76,0.5); }
+#sync-btn {
+  position:fixed; top:28px; left:130px; font-size:11px; letter-spacing:2px;
+  color:rgba(201,168,76,0.4); font-family:'Helvetica Neue',sans-serif;
+  z-index:100; cursor:pointer; text-transform:uppercase;
+  border:1px solid rgba(201,168,76,0.2); padding:6px 14px;
+  transition:color 0.3s, border-color 0.3s;
+}
+</style>
+</head>
+<body>
+<canvas id="particles"></canvas>
+<div id="stage">
+
+<!-- SCENE 0: Title -->
+<div class="scene" id="scene-0">
+  <div class="big-title">Grace</div>
+  <div class="big-sub">Fifty & Radiant</div>
+  <div class="gold-line" style="width:200px;margin-top:28px;"></div>
+  <div class="scene-lyric lang-text" style="transition-delay:2s;"
+    data-en="A love story written across two continents,<br>three children, one faith, and twenty-five years of grace"
+    data-fr="Une histoire d'amour écrite sur deux continents,<br>trois enfants, une foi, et vingt-cinq ans de grâce">
+    A love story written across two continents,<br>three children, one faith, and twenty-five years of grace
+  </div>
+</div>
+
+<!-- SCENE 1: Two Worlds -->
+<div class="scene" id="scene-1">
+  <div class="scene-art">
+    <svg width="340" height="180" viewBox="0 0 340 180">
+      <rect x="20" y="60" width="130" height="80" rx="4" fill="none" stroke="rgba(201,168,76,0.2)" stroke-width="1" class="fade-in-art"/>
+      <path d="M20 60 L150 60 L150 100 L20 100 Z" fill="rgba(201,168,76,0.06)" class="fade-in-art"/>
+      <path d="M20 100 L150 100 L150 140 L20 140 Z" fill="rgba(201,168,76,0.03)" class="fade-in-art"/>
+      <text x="85" y="108" text-anchor="middle" fill="rgba(201,168,76,0.7)" font-size="11" font-family="Georgia" font-style="italic" class="fade-in-art">Ghana</text>
+      <rect x="190" y="60" width="130" height="80" rx="4" fill="none" stroke="rgba(201,168,76,0.2)" stroke-width="1" class="fade-in-art"/>
+      <text x="255" y="108" text-anchor="middle" fill="rgba(201,168,76,0.7)" font-size="11" font-family="Georgia" font-style="italic" class="fade-in-art">London</text>
+      <path d="M150 100 Q170 40 190 100" fill="none" stroke="#C9A84C" stroke-width="1.2" class="draw-line" stroke-dasharray="120" stroke-dashoffset="120"/>
+      <path d="M167 44 C167 42 170 39 170 42 C170 39 173 42 173 44 C173 47 170 50 170 50 C170 50 167 47 167 44 Z" fill="#C9A84C" class="fade-in-art" style="transition-delay:2s;"/>
+    </svg>
+  </div>
+  <div class="scene-title lang-text" data-en="Two Worlds Apart" data-fr="Deux Mondes Séparés">Two Worlds Apart</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="Ghana · London" data-fr="Ghana · Londres">Ghana · London</div>
+  <div class="scene-lyric lang-text" data-en=""From Accra's golden shore to London's busy streets<br>A woman full of grace brought warmth to all she'd meet"" data-fr=""Des rives dorées d'Accra aux rues animées de Londres<br>Une femme pleine de grâce a réchauffé tous ceux qu'elle a rencontrés"">"From Accra's golden shore to London's busy streets<br>A woman full of grace brought warmth to all she'd meet"</div>
+</div>
+
+<!-- SCENE 2: The Recipient -->
+<div class="scene" id="scene-2">
+  <div style="position:relative;z-index:2;margin-bottom:8px;">
+    <img src="photo-grace.jpg" style="width:180px;height:180px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;margin:0 auto;" onerror="this.style.opacity='0.2'"/>
+  </div>
+  <div class="photo-label">Grace</div>
+  <div class="scene-title lang-text" style="margin-top:20px;" data-en="Full of Grace &amp; Light" data-fr="Pleine de Grâce et de Lumière">Full of Grace &amp; Light</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="She arrived at twenty-five" data-fr="Elle est arrivée à vingt-cinq ans">She arrived at twenty-five</div>
+  <div class="scene-lyric lang-text" data-en=""She was twenty-five and brave, she crossed the ocean wide<br>And built a life worth living with her faith as her guide"" data-fr=""Elle avait vingt-cinq ans et du courage, elle a traversé l'océan<br>Et a bâti une vie qui vaut la peine avec sa foi comme guide"">"She was twenty-five and brave, she crossed the ocean wide<br>And built a life worth living with her faith as her guide"</div>
+</div>
+
+<!-- SCENE 3: The Meeting -->
+<div class="scene" id="scene-3">
+  <div style="position:relative;z-index:2;margin-bottom:8px;">
+    <img src="photo-together.jpg" style="width:240px;height:200px;border-radius:12px;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;margin:0 auto;" onerror="this.style.opacity='0.2'"/>
+  </div>
+  <div class="photo-label">Together</div>
+  <div class="scene-title lang-text" style="margin-top:16px;" data-en="When Two Became One" data-fr="Quand Deux Devinrent Un">When Two Became One</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="The beginning · London" data-fr="Le début · Londres">The beginning · London</div>
+  <div class="scene-lyric lang-text" data-en=""Through the storms and the seasons — she never let go"" data-fr=""À travers les tempêtes et les saisons — elle n'a jamais lâché"">"Through the storms and the seasons — she never let go"</div>
+</div>
+
+<!-- SCENE 4: Strength -->
+<div class="scene" id="scene-4">
+  <div class="scene-art">
+    <svg width="260" height="200" viewBox="0 0 260 200">
+      <line x1="130" y1="20" x2="130" y2="180" stroke="#C9A84C" stroke-width="1.2" class="draw-line"/>
+      <line x1="80" y1="50" x2="180" y2="50" stroke="#C9A84C" stroke-width="1.2" class="draw-line-fast"/>
+      <path d="M80 130 Q130 190 180 130" fill="none" stroke="#C9A84C" stroke-width="1.2" class="draw-line" stroke-dasharray="150" stroke-dashoffset="150"/>
+      <line x1="70" y1="130" x2="90" y2="130" stroke="#C9A84C" stroke-width="1.2" class="draw-line-fast" stroke-dasharray="40" stroke-dashoffset="40"/>
+      <line x1="170" y1="130" x2="190" y2="130" stroke="#C9A84C" stroke-width="1.2" class="draw-line-fast" stroke-dasharray="40" stroke-dashoffset="40"/>
+      <line x1="115" y1="20" x2="145" y2="20" stroke="#C9A84C" stroke-width="1.2" class="draw-line-fast" stroke-dasharray="40" stroke-dashoffset="40" style="transition-delay:2s;"/>
+      <circle cx="130" cy="100" r="70" fill="none" stroke="rgba(201,168,76,0.08)" stroke-width="40" class="fade-in-art"/>
+    </svg>
+  </div>
+  <div class="scene-title lang-text" data-en="She Never Let Go" data-fr="Elle N'a Jamais Lâché">She Never Let Go</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="Through every storm" data-fr="À travers chaque tempête">Through every storm</div>
+  <div class="scene-lyric lang-text" data-en=""She believed when belief was hard to find<br>Planted faith like a seed — watch it grow over time"" data-fr=""Elle a cru quand la foi était difficile à trouver<br>Planté la foi comme une graine — regardez-la grandir"">"She believed when belief was hard to find<br>Planted faith like a seed — watch it grow over time"</div>
+</div>
+
+<!-- SCENE 5: Children A -->
+<div class="scene" id="scene-5">
+  <div class="photo-row" style="position:relative;z-index:2;">
+    <div>
+      <img src="photo-daniel.jpg" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;" onerror="this.style.opacity='0.2'"/>
+      <div class="photo-label">Daniel</div>
+    </div>
+    <div>
+      <img src="photo-kofi.jpg" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;" onerror="this.style.opacity='0.2'"/>
+      <div class="photo-label">Kofi</div>
+    </div>
+  </div>
+  <div class="scene-title lang-text" style="margin-top:16px;" data-en="Her Greatest Gifts" data-fr="Ses Plus Grands Dons">Her Greatest Gifts</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="Loved from the very start" data-fr="Aimés dès le début">Loved from the very start</div>
+  <div class="scene-lyric lang-text" data-en=""She opened her arms and she opened her heart<br>No difference in her eyes — loved them right from the start"" data-fr=""Elle a ouvert ses bras et ouvert son cœur<br>Sans distinction — aimés dès le premier instant"">"She opened her arms and she opened her heart<br>No difference in her eyes — loved them right from the start"</div>
+</div>
+
+<!-- SCENE 6: Children B -->
+<div class="scene" id="scene-6">
+  <div class="photo-row" style="position:relative;z-index:2;">
+    <div>
+      <img src="photo-abena.jpg" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;" onerror="this.style.opacity='0.2'"/>
+      <div class="photo-label">Abena</div>
+    </div>
+    <div>
+      <img src="photo-abena.jpg" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;" onerror="this.style.opacity='0.2'"/>
+      <div class="photo-label">Abena</div>
+    </div>
+  </div>
+  <div class="scene-title lang-text" style="margin-top:16px;" data-en="Her Greatest Gifts" data-fr="Ses Plus Grands Dons">Her Greatest Gifts</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="Born in love" data-fr="Nés dans l'amour">Born in love</div>
+  <div class="scene-lyric lang-text" data-en=""Three children, one mother — she got it right ✦"" data-fr=""Trois enfants, une mère — elle a tout réussi ✦"">"Three children, one mother — she got it right ✦"</div>
+</div>
+
+<!-- SCENE 7: Family -->
+<div class="scene" id="scene-7">
+  <div style="position:relative;z-index:2;margin-bottom:8px;">
+    <img src="photo-family.jpg" style="width:280px;height:200px;border-radius:12px;object-fit:cover;border:1.5px solid rgba(201,168,76,0.5);display:block;margin:0 auto;" onerror="this.style.opacity='0.2'"/>
+  </div>
+  <div class="photo-label">The Family — One Faith, One Love</div>
+  <div class="scene-title lang-text" style="margin-top:16px;" data-en="One Father Above" data-fr="Un Père Au-Dessus">One Father Above</div>
+  <div class="gold-line"></div>
+  <div class="scene-subtitle lang-text" data-en="Accra · London · Home" data-fr="Accra · Londres · Chez nous">Accra · London · Home</div>
+  <div class="scene-lyric lang-text" data-en=""From Accra to London, from London to here<br>God wrote this story through every triumph, every tear<br>Different backgrounds — but one Father above<br>We are united in faith, united in love"" data-fr=""D'Accra à Londres, de Londres jusqu'ici<br>Dieu a écrit cette histoire à travers chaque victoire, chaque larme"">"From Accra to London, from London to here<br>God wrote this story through every triumph, every tear<br>Different backgrounds — but one Father above<br>We are united in faith, united in love"</div>
+</div>
+
+<!-- SCENE 8: Finale -->
+<div class="scene" id="scene-8">
+  <div class="scene-art">
+    <svg width="300" height="160" viewBox="0 0 300 160">
+      <path d="M60 130 L60 80 L100 110 L150 50 L200 110 L240 80 L240 130 Z" fill="none" stroke="#C9A84C" stroke-width="1.5" stroke-linejoin="round" class="draw-line"/>
+      <circle cx="60" cy="80" r="5" fill="#C9A84C" class="fade-in-art"/>
+      <circle cx="150" cy="50" r="7" fill="#C9A84C" class="fade-in-art" style="transition-delay:1.5s;"/>
+      <circle cx="240" cy="80" r="5" fill="#C9A84C" class="fade-in-art" style="transition-delay:2s;"/>
+      <text x="30" y="55" fill="rgba(201,168,76,0.5)" font-size="14" class="fade-in-art">✦</text>
+      <text x="258" y="55" fill="rgba(201,168,76,0.5)" font-size="14" class="fade-in-art">✦</text>
+      <text x="143" y="20" fill="rgba(201,168,76,0.7)" font-size="18" class="fade-in-art">✦</text>
+      <line x1="50" y1="135" x2="250" y2="135" stroke="rgba(201,168,76,0.4)" stroke-width="1" class="draw-line-fast"/>
+    </svg>
+  </div>
+  <div class="big-title" style="font-size:clamp(32px,6vw,72px);opacity:0;transition:opacity 1.5s ease 1s,transform 1.5s ease 1s;transform:scale(0.95);">
+    Happy Birthday
+  </div>
+  <div class="scene-subtitle lang-text" style="font-size:clamp(12px,2vw,18px);margin-top:16px;letter-spacing:8px;"
+    data-en="Our Queen · 1st September · Fifty"
+    data-fr="Notre Reine · 1er Septembre · Cinquante">Our Queen · 1st September · Fifty</div>
+  <div class="scene-lyric lang-text" style="transition-delay:2.2s;font-size:clamp(14px,2vw,20px);color:rgba(201,168,76,0.9);"
+    data-en="Grace — you are our very best"
+    data-fr="Grace — tu es ce que nous avons de mieux">Grace — you are our very best</div>
+</div>
+
+</div><!-- end #stage -->
+
+<!-- Controls -->
+<div id="progress"></div>
+<div id="nav">
+  <button onclick="prevScene()">◂ Prev</button>
+  <button onclick="nextScene()">Next ▸</button>
+</div>
+<div id="scene-counter">Scene 1 / 9</div>
+<div id="auto-toggle" onclick="toggleAuto()">Auto ▸</div>
+<div id="sync-btn" onclick="toggleSync()">⟳ Sync</div>
+
+<!-- Music player -->
+<div id="music-player">
+  <button class="play-btn" id="play-btn" onclick="togglePlay()">▶</button>
+  <span class="track-name" id="track-name">Version 1</span>
+  <select class="track-select" id="track-select" onchange="changeTrack(this.value)">
+    <option value="0">Version 1 — English</option>
+    <option value="1">Version 2 — English</option>
+    <option value="2">Version 3 — Français</option>
+    <option value="3">Version 4 — Français</option>
+  </select>
+  <button class="vol-icon" onclick="toggleMute()" id="vol-btn">🔊</button>
+  <div class="progress-bar-wrap" id="progress-wrap" onclick="seekAudio(event)">
+    <div class="progress-bar-fill" id="progress-fill"></div>
+  </div>
+</div>
+<audio id="audio-player" preload="auto"></audio>
+
+<script>
+// ── TRACKS — replace filenames and labels per client ──
+const TRACKS = [
+  { file: 'Grace_v1.mp3', label: 'Version 1 — English', lang: 'en' },
+  { file: 'Grace_v2.mp3', label: 'Version 2 — English', lang: 'en' },
+  { file: 'Grace_v3.mp3', label: 'Version 3 — Français', lang: 'fr' },
+  { file: 'Grace_v4.mp3', label: 'Version 4 — Français', lang: 'fr' },
+];
+
+const TOTAL = 9;
+let current = 0;
+let autoPlay = false;
+let autoTimer = null;
+let syncMode = false;
+let sceneTimes = [];
+let muted = false;
+
+const audio   = document.getElementById('audio-player');
+const playBtn = document.getElementById('play-btn');
+const progFill = document.getElementById('progress-fill');
+const volBtn  = document.getElementById('vol-btn');
+
+// ── Particles ──
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let particles = [];
+function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+for (let i = 0; i < 60; i++) {
+  particles.push({ x:Math.random()*window.innerWidth, y:Math.random()*window.innerHeight,
+    r:Math.random()*1.5+0.3, vx:(Math.random()-0.5)*0.3, vy:(Math.random()-0.5)*0.3, a:Math.random()*0.5+0.1 });
+}
+function animParticles() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p => {
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0)p.x=canvas.width; if(p.x>canvas.width)p.x=0;
+    if(p.y<0)p.y=canvas.height; if(p.y>canvas.height)p.y=0;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(201,168,76,${p.a})`; ctx.fill();
+  });
+  requestAnimationFrame(animParticles);
+}
+animParticles();
+
+// ── Progress dots ──
+const prog = document.getElementById('progress');
+for (let i = 0; i < TOTAL; i++) {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i===0?' active':'');
+  d.onclick = () => goTo(i);
+  prog.appendChild(d);
+}
+
+// ── Navigation ──
+function goTo(n) {
+  const scenes = document.querySelectorAll('.scene');
+  const prev = current;
+  scenes[prev].classList.remove('active');
+  scenes[prev].classList.add('exit');
+  setTimeout(() => scenes[prev].classList.remove('exit'), 2000);
+  current = n;
+  scenes[current].classList.add('active');
+  document.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active', i===current));
+  document.getElementById('scene-counter').textContent = `Scene ${current+1} / ${TOTAL}`;
+  if (current === 8) {
+    setTimeout(() => {
+      const bt = document.querySelector('#scene-8 .big-title');
+      if (bt) { bt.style.opacity='1'; bt.style.transform='scale(1)'; }
+    }, 1000);
+  }
+  if (syncMode && sceneTimes.length && audio) {
+    audio.currentTime = sceneTimes[n] || 0;
+  }
+}
+
+function nextScene() {
+  goTo(current < TOTAL-1 ? current+1 : 0);
+  if (autoPlay) resetAutoTimer();
+}
+function prevScene() {
+  goTo(current > 0 ? current-1 : 0);
+  if (autoPlay) resetAutoTimer();
+}
+function toggleAuto() {
+  autoPlay = !autoPlay;
+  const btn = document.getElementById('auto-toggle');
+  btn.classList.toggle('on', autoPlay);
+  btn.textContent = autoPlay ? 'Auto ■' : 'Auto ▸';
+  if (autoPlay) resetAutoTimer(); else clearInterval(autoTimer);
+}
+function resetAutoTimer() {
+  clearInterval(autoTimer);
+  autoTimer = setInterval(nextScene, 22000);
+}
+document.addEventListener('keydown', e => {
+  if (e.key==='ArrowRight'||e.key===' ') nextScene();
+  if (e.key==='ArrowLeft') prevScene();
+});
+
+// ── Language switcher ──
+function setLanguage(lang) {
+  document.querySelectorAll('.lang-text').forEach(el => {
+    const txt = el.getAttribute('data-'+lang);
+    if (txt) el.innerHTML = txt;
+  });
+  const sel = document.getElementById('track-select');
+  if (sel) TRACKS.forEach((t,i) => { sel.options[i].textContent = t.label; });
+}
+
+// ── Audio sync ──
+function buildSceneTimes(duration) {
+  const pcts = [0, 0.06, 0.17, 0.28, 0.39, 0.52, 0.63, 0.74, 0.86];
+  sceneTimes = pcts.map(p => Math.floor(p * duration));
+}
+function toggleSync() {
+  if (syncMode) { syncMode=false; updateSyncBtn(); return; }
+  const activate = () => {
+    buildSceneTimes(audio.duration);
+    syncMode = true; updateSyncBtn();
+    goTo(0); audio.currentTime = 0;
+    if (audio.paused) { audio.play().catch(()=>{}); playBtn.textContent='⏸'; }
+  };
+  if (!audio.duration) audio.addEventListener('loadedmetadata', activate, {once:true});
+  else activate();
+}
+function updateSyncBtn() {
+  const btn = document.getElementById('sync-btn');
+  btn.textContent  = syncMode ? '⟳ Synced' : '⟳ Sync';
+  btn.style.color  = syncMode ? '#C9A84C' : 'rgba(201,168,76,0.4)';
+  btn.style.borderColor = syncMode ? 'rgba(201,168,76,0.65)' : 'rgba(201,168,76,0.2)';
+}
+
+// ── Music player ──
+function loadTrack(idx) {
+  audio.src = TRACKS[idx].file;
+  document.getElementById('track-name').textContent = TRACKS[idx].label;
+  document.getElementById('track-select').value = idx;
+  if (syncMode) {
+    syncMode = false;
+    audio.addEventListener('loadedmetadata', () => {
+      buildSceneTimes(audio.duration); syncMode=true; updateSyncBtn();
+    }, {once:true});
+  }
+  audio.load();
+  setLanguage(TRACKS[idx].lang);
+}
+function togglePlay() {
+  if (audio.paused) { audio.play().catch(()=>{}); playBtn.textContent='⏸'; }
+  else { audio.pause(); playBtn.textContent='▶'; }
+}
+function changeTrack(idx) {
+  const wasPlaying = !audio.paused;
+  loadTrack(parseInt(idx));
+  if (wasPlaying) audio.play().catch(()=>{});
+}
+function toggleMute() {
+  muted = !muted; audio.muted = muted;
+  volBtn.textContent = muted ? '🔇' : '🔊';
+}
+function seekAudio(e) {
+  if (!audio.duration) return;
+  const rect = document.getElementById('progress-wrap').getBoundingClientRect();
+  audio.currentTime = ((e.clientX-rect.left)/rect.width) * audio.duration;
+}
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  progFill.style.width = (audio.currentTime/audio.duration*100)+'%';
+  if (syncMode && sceneTimes.length) {
+    let t=0;
+    for (let i=sceneTimes.length-1;i>=0;i--) { if(audio.currentTime>=sceneTimes[i]){t=i;break;} }
+    if (t!==current) { syncMode=false; goTo(t); syncMode=true; }
+  }
+});
+audio.addEventListener('ended', () => { playBtn.textContent='▶'; progFill.style.width='0%'; syncMode=false; updateSyncBtn(); });
+
+// Photos baked in (injected by embed script — do not edit manually)
+function applyPhoto(slotId, src) {
+  // Used by baked-photos script injection
+  const imgs = document.querySelectorAll(`img[src="${slotId}"]`);
+  imgs.forEach(img => img.src = src);
+}
+
+// ── Start ──
+loadTrack(0);
+audio.addEventListener('loadedmetadata', () => {
+  buildSceneTimes(audio.duration); syncMode=true; updateSyncBtn();
+}, {once:true});
+goTo(0);
+</script>
+</body>
+</html>
